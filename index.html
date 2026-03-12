@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Imane Taj — Calculatrice</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@700;800&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #0f0f13;
+      --surface: #16161d;
+      --border:  #2a2a38;
+      --accent:  #ff6b35;
+      --gold:    #f0c040;
+      --blue:    #7ec8e3;
+      --green:   #5ecb8a;
+      --text:    #e8e8f0;
+      --muted:   #9999bb;
+      --dim:     #44445a;
+    }
+
+    body {
+      background: var(--bg);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-family: 'DM Mono', monospace;
+      padding: 24px 16px;
+    }
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(255,107,53,.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,107,53,.025) 1px, transparent 1px);
+      background-size: 44px 44px;
+      pointer-events: none;
+    }
+
+    /* ── Header ── */
+    header {
+      text-align: center;
+      margin-bottom: 28px;
+      animation: fadeDown .6s cubic-bezier(.4,0,.2,1) both;
+    }
+    @keyframes fadeDown {
+      from { opacity:0; transform:translateY(-16px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+    .header-name {
+      font-family: 'Syne', sans-serif;
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--gold);
+      letter-spacing: .04em;
+    }
+    .header-sub {
+      font-size: .68rem;
+      color: var(--accent);
+      letter-spacing: .2em;
+      text-transform: uppercase;
+      margin-top: 4px;
+    }
+    .status-wrap { margin-top: 10px; }
+    .status-dot {
+      display: inline-block;
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--dim);
+      margin-right: 6px;
+      vertical-align: middle;
+      transition: background .3s;
+    }
+    .status-dot.online  { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .status-dot.offline { background: #e05050;      box-shadow: 0 0 6px #e05050; }
+    .status-label { font-size: .65rem; color: var(--muted); }
+
+    /* ── Layout ── */
+    .layout {
+      display: flex;
+      gap: 20px;
+      align-items: flex-start;
+      width: 100%;
+      max-width: 760px;
+      animation: fadeUp .6s .15s cubic-bezier(.4,0,.2,1) both;
+    }
+    @keyframes fadeUp {
+      from { opacity:0; transform:translateY(20px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+
+    /* ── Panneaux ── */
+    .panel {
+      flex: 1;
+      background: var(--surface);
+      border-radius: 22px;
+      border: 1px solid var(--border);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      min-height: 540px;
+      max-height: 580px;
+    }
+    .panel-title {
+      font-family: 'Syne', sans-serif;
+      font-size: .62rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+    .scroll-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding-right: 4px;
+    }
+    .scroll-list::-webkit-scrollbar { width: 3px; }
+    .scroll-list::-webkit-scrollbar-thumb { background: #333; border-radius: 99px; }
+    .empty { color: var(--dim); font-size: .78rem; text-align: center; margin-top: 28px; }
+
+    /* ── Étapes ── */
+    .step {
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: .78rem;
+      line-height: 1.55;
+      animation: slideIn .25s cubic-bezier(.4,0,.2,1) both;
+    }
+    @keyframes slideIn {
+      from { opacity:0; transform:translateX(-10px); }
+      to   { opacity:1; transform:translateX(0); }
+    }
+    .step-label { font-size:.65rem; opacity:.6; display:block; margin-bottom:1px; }
+    .step.input  { background:#1a1a22; color:var(--muted);  border-left:3px solid #3a3a50; }
+    .step.info   { background:#12181e; color:var(--blue);   border-left:3px solid #4fa8c8; }
+    .step.result { background:#1e1e12; color:var(--gold);   border-left:3px solid var(--gold); }
+    .step.error  { background:#1e1212; color:#e05050;       border-left:3px solid #e05050; }
+
+    /* ── Historique ── */
+    .hist-item {
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: #1a1a22;
+      border-left: 3px solid var(--border);
+      font-size: .76rem;
+      color: var(--muted);
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+      animation: slideIn .25s cubic-bezier(.4,0,.2,1) both;
+    }
+    .hist-item:hover { border-color: var(--gold); background: #1e1e18; }
+    .hist-expr { color: var(--text); font-size: .8rem; }
+    .hist-res  { color: var(--gold); font-size: .9rem; font-weight: 500; }
+
+    .panel-footer { margin-top:10px; display:flex; gap:8px; }
+    .sm-btn {
+      flex: 1;
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--dim);
+      border-radius: 8px;
+      padding: 7px 10px;
+      cursor: pointer;
+      font-size: .68rem;
+      font-family: 'DM Mono', monospace;
+      transition: border-color .15s, color .15s;
+    }
+    .sm-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ── Calculatrice ── */
+    .calculator {
+      width: 278px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-radius: 28px;
+      padding: 20px;
+      border: 1px solid var(--border);
+      box-shadow: 0 30px 80px rgba(0,0,0,.6);
+    }
+    .display {
+      background: #0b0b0f;
+      border-radius: 16px;
+      padding: 14px 16px 12px;
+      margin-bottom: 14px;
+      min-height: 90px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+    .display-ctx { color:var(--accent); font-size:.68rem; letter-spacing:.1em; min-height:16px; }
+    .display-val {
+      color: var(--text);
+      font-size: 2.2rem;
+      font-weight: 300;
+      text-align: right;
+      letter-spacing: -.02em;
+      transition: font-size .15s;
+      word-break: break-all;
+    }
+    .display-val.sm { font-size: 1.35rem; }
+    .spinner {
+      position: absolute; top:10px; right:12px;
+      width:14px; height:14px;
+      border: 2px solid rgba(255,107,53,.2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .6s linear infinite;
+      display: none;
+    }
+    .spinner.show { display: block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Boutons ── */
+    .buttons { display:flex; flex-direction:column; gap:9px; }
+    .row     { display:flex; gap:9px; }
+    .btn {
+      flex: 1;
+      height: 56px;
+      border: none;
+      border-radius: 14px;
+      font-family: 'DM Mono', monospace;
+      font-size: 1.05rem;
+      font-weight: 500;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: transform .12s cubic-bezier(.4,0,.2,1);
+    }
+    .btn::after {
+      content:''; position:absolute; inset:0;
+      background:rgba(255,255,255,.07); opacity:0; transition:opacity .12s;
+    }
+    .btn:hover::after { opacity:1; }
+    .btn:active       { transform: scale(0.91) !important; }
+    .btn-d  { background:#222230; color:var(--text); }
+    .btn-f  { background:#2a2a38; color:#c0c0d8; font-size:.9rem; }
+    .btn-op { background:var(--accent); color:#fff; font-size:1.2rem; box-shadow:0 4px 16px rgba(255,107,53,.25); }
+    .btn-eq { background:var(--gold); color:#111; font-size:1.25rem; font-weight:700; box-shadow:0 4px 20px rgba(240,192,64,.32); }
+    .btn-wide { flex:2; }
+    .btn-op.active { background:#fff; color:var(--accent); }
+
+    @media(max-width:640px) {
+      .layout     { flex-direction:column-reverse; align-items:center; }
+      .panel      { width:100%; max-width:340px; min-height:260px; max-height:300px; }
+      .calculator { width:100%; max-width:340px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ══ HEADER ══ -->
+  <header>
+    <div class="header-name">Imane Taj</div>
+    <div class="header-sub">Calculatrice — Full Stack</div>
+    <div class="status-wrap">
+      <span class="status-dot" id="dot"></span>
+      <span class="status-label" id="statusLabel">Vérification du serveur…</span>
+    </div>
+  </header>
+
+  <!-- ══ LAYOUT ══ -->
+  <div class="layout">
+
+    <!-- Panneau Étapes -->
+    <div class="panel">
+      <div class="panel-title">Étapes du calcul</div>
+      <div class="scroll-list" id="stepsList">
+        <div class="empty" id="emptySteps">Commencez à calculer…</div>
+      </div>
+      <div class="panel-footer">
+        <button class="sm-btn" onclick="clearStepsUI()">Effacer étapes</button>
+      </div>
+    </div>
+
+    <!-- Calculatrice -->
+    <div class="calculator">
+      <div class="display">
+        <div class="spinner"      id="spinner"></div>
+        <div class="display-ctx" id="ctx"></div>
+        <div class="display-val" id="val">0</div>
+      </div>
+      <div class="buttons">
+        <div class="row">
+          <button class="btn btn-f"  onclick="press('C')"   >C</button>
+          <button class="btn btn-f"  onclick="press('±')"   >±</button>
+          <button class="btn btn-f"  onclick="press('sqrt')">√</button>
+          <button class="btn btn-op" onclick="press('/')"  id="op-/">÷</button>
+        </div>
+        <div class="row">
+          <button class="btn btn-d"  onclick="press('7')">7</button>
+          <button class="btn btn-d"  onclick="press('8')">8</button>
+          <button class="btn btn-d"  onclick="press('9')">9</button>
+          <button class="btn btn-op" onclick="press('*')" id="op-*">×</button>
+        </div>
+        <div class="row">
+          <button class="btn btn-d"  onclick="press('4')">4</button>
+          <button class="btn btn-d"  onclick="press('5')">5</button>
+          <button class="btn btn-d"  onclick="press('6')">6</button>
+          <button class="btn btn-op" onclick="press('-')" id="op--">−</button>
+        </div>
+        <div class="row">
+          <button class="btn btn-d"  onclick="press('1')">1</button>
+          <button class="btn btn-d"  onclick="press('2')">2</button>
+          <button class="btn btn-d"  onclick="press('3')">3</button>
+          <button class="btn btn-op" onclick="press('+')" id="op-+">+</button>
+        </div>
+        <div class="row">
+          <button class="btn btn-d btn-wide" onclick="press('0')">0</button>
+          <button class="btn btn-d"          onclick="press('.')">.</button>
+          <button class="btn btn-eq"         onclick="press('=')">=</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panneau Historique -->
+    <div class="panel">
+      <div class="panel-title">Historique</div>
+      <div class="scroll-list" id="histList">
+        <div class="empty" id="emptyHist">Aucun calcul effectué…</div>
+      </div>
+      <div class="panel-footer">
+        <button class="sm-btn" onclick="clearHistory()">Effacer</button>
+        <button class="sm-btn" onclick="loadHistory()">↻ Rafraîchir</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ══ JAVASCRIPT — tout inclus ici ══ -->
+  <script>
+
+    const API = 'http://localhost:5000';
+
+    // ── État ──────────────────────────────────
+    let display  = '0';
+    let firstNum = null;
+    let operator = null;
+    let waitNext = false;
+    let justCalc = false;
+
+    const OP_DISPLAY = { '+':'+', '-':'−', '*':'×', '/':'÷' };
+
+    // ── Éléments HTML ─────────────────────────
+    const valEl     = document.getElementById('val');
+    const ctxEl     = document.getElementById('ctx');
+    const spinner   = document.getElementById('spinner');
+    const stepsList = document.getElementById('stepsList');
+    const histList  = document.getElementById('histList');
+    const dotEl     = document.getElementById('dot');
+    const statusEl  = document.getElementById('statusLabel');
+
+    // ══════════════════════════════════════════
+    //   AFFICHAGE
+    // ══════════════════════════════════════════
+
+    function updateDisplay() {
+      valEl.textContent = display;
+      valEl.className   = 'display-val' + (display.length > 9 ? ' sm' : '');
+      ctxEl.textContent = (firstNum !== null && operator)
+        ? `${firstNum} ${OP_DISPLAY[operator] || operator}` : '';
+      ['+','-','*','/'].forEach(op => {
+        const b = document.getElementById('op-' + op);
+        if (b) b.classList.toggle('active', op === operator && waitNext);
+      });
+    }
+
+    function showSpinner(v) { spinner.classList.toggle('show', v); }
+
+    function setStatus(online, msg) {
+      dotEl.className      = 'status-dot ' + (online ? 'online' : 'offline');
+      statusEl.textContent = msg;
+    }
+
+    // ══════════════════════════════════════════
+    //   ÉTAPES
+    // ══════════════════════════════════════════
+
+    function addStep(label, value, type = 'input') {
+      const empty = document.getElementById('emptySteps');
+      if (empty) empty.style.display = 'none';
+      const div = document.createElement('div');
+      div.className = `step ${type}`;
+      div.innerHTML = `<span class="step-label">${label}</span>${value}`;
+      stepsList.appendChild(div);
+      stepsList.scrollTop = stepsList.scrollHeight;
+    }
+
+    function clearStepsUI() {
+      stepsList.innerHTML = '<div class="empty" id="emptySteps">Commencez à calculer…</div>';
+    }
+
+    // ══════════════════════════════════════════
+    //   HISTORIQUE
+    // ══════════════════════════════════════════
+
+    async function loadHistory() {
+      try {
+        const res  = await fetch(`${API}/api/history`);
+        const data = await res.json();
+        histList.innerHTML = '';
+        if (!data.history || data.history.length === 0) {
+          histList.innerHTML = '<div class="empty">Aucun calcul effectué…</div>';
+          return;
+        }
+        data.history.forEach(item => {
+          const div = document.createElement('div');
+          div.className = 'hist-item';
+          const expr = item.steps && item.steps.length >= 2
+            ? item.steps[item.steps.length - 2].value : '';
+          div.innerHTML = `<div class="hist-expr">${expr}</div>
+                           <div class="hist-res">= ${item.result}</div>`;
+          div.onclick = () => {
+            display = item.result; justCalc = true;
+            firstNum = null; operator = null; waitNext = false;
+            updateDisplay();
+            clearStepsUI();
+            item.steps.forEach(s => {
+              const t = s.label==='Résultat'?'result':s.label==='Erreur'?'error':'input';
+              addStep(s.label, s.value, t);
+            });
+          };
+          histList.appendChild(div);
+        });
+      } catch(e) { /* hors ligne */ }
+    }
+
+    async function clearHistory() {
+      try {
+        await fetch(`${API}/api/history/clear`, { method: 'POST' });
+        loadHistory();
+      } catch(e) {}
+    }
+
+    // ══════════════════════════════════════════
+    //   API — ENVOYER AU BACKEND
+    // ══════════════════════════════════════════
+
+    async function apiCalculate(a, op, b) {
+      showSpinner(true);
+      try {
+        const res  = await fetch(`${API}/api/calculate`, {
+          method:  'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body:    JSON.stringify({ a, operator: op, b })
+        });
+        const data = await res.json();
+        showSpinner(false);
+        if (data.error) { addStep('Erreur', data.error, 'error'); return null; }
+        clearStepsUI();
+        data.steps.forEach(s => {
+          const t = s.label==='Résultat'?'result':s.label==='Erreur'?'error':
+                    s.label==='Opération'?'info':'input';
+          addStep(s.label, s.value, t);
+        });
+        loadHistory();
+        return data.result;
+      } catch(e) {
+        showSpinner(false);
+        setStatus(false, 'Serveur hors ligne — calcul local activé');
+        return localCalc(a, op, b);
+      }
+    }
+
+    // ══════════════════════════════════════════
+    //   CALCUL LOCAL (si backend éteint)
+    // ══════════════════════════════════════════
+
+    function localCalc(a, op, b) {
+      a = parseFloat(a); b = parseFloat(b);
+      let result;
+      if      (op === '+')    result = a + b;
+      else if (op === '-')    result = a - b;
+      else if (op === '*')    result = a * b;
+      else if (op === '/')    result = b !== 0 ? a / b : null;
+      else if (op === 'sqrt') result = Math.sqrt(a);
+      else return null;
+      if (result === null) {
+        addStep('Erreur', 'Division par zéro impossible !', 'error');
+        return null;
+      }
+      const r = parseFloat(result.toPrecision(12)).toString();
+      clearStepsUI();
+      addStep('Premier nombre',  String(a), 'input');
+      if (op !== 'sqrt') addStep('Deuxième nombre', String(b), 'input');
+      addStep('Résultat', r, 'result');
+      return r;
+    }
+
+    // ══════════════════════════════════════════
+    //   BOUTONS
+    // ══════════════════════════════════════════
+
+    async function press(val) {
+
+      if (val === 'C') {
+        display='0'; firstNum=null; operator=null; waitNext=false; justCalc=false;
+        clearStepsUI(); updateDisplay(); return;
+      }
+
+      if (val === '±') {
+        display = String(parseFloat(display) * -1);
+        updateDisplay(); return;
+      }
+
+      if (val === 'sqrt') {
+        const result = await apiCalculate(display, 'sqrt', 0);
+        if (result !== null) { display=result; justCalc=true; firstNum=null; operator=null; }
+        updateDisplay(); return;
+      }
+
+      if (['+','-','*','/'].includes(val)) {
+        if (firstNum !== null && operator && !waitNext) {
+          const result = await apiCalculate(firstNum, operator, display);
+          if (result !== null) { firstNum=result; display=result; }
+        } else {
+          firstNum = display;
+        }
+        operator=val; waitNext=true; justCalc=false;
+        updateDisplay(); return;
+      }
+
+      if (val === '=') {
+        if (firstNum !== null && operator) {
+          const result = await apiCalculate(firstNum, operator, display);
+          if (result !== null) {
+            display=result; firstNum=null; operator=null; waitNext=false; justCalc=true;
+          }
+        }
+        updateDisplay(); return;
+      }
+
+      // Chiffres et point décimal
+      if (justCalc)  { display=(val==='.')?'0.':val; justCalc=false; updateDisplay(); return; }
+      if (waitNext)  { display=(val==='.')?'0.':val; waitNext=false; updateDisplay(); return; }
+      if (val==='.' && display.includes('.')) return;
+      if (display==='0' && val!=='.') display=val;
+      else if (display.length < 12) display += val;
+      updateDisplay();
+    }
+
+    // ══════════════════════════════════════════
+    //   CLAVIER PHYSIQUE
+    // ══════════════════════════════════════════
+
+    document.addEventListener('keydown', e => {
+      const map = {
+        '0':'0','1':'1','2':'2','3':'3','4':'4',
+        '5':'5','6':'6','7':'7','8':'8','9':'9',
+        '.':'.','Enter':'=','Escape':'C',
+        '+':'+','-':'-','*':'*','/':'/'
+      };
+      if (map[e.key]) { e.preventDefault(); press(map[e.key]); }
+    });
+
+    // ══════════════════════════════════════════
+    //   VÉRIFICATION SERVEUR
+    // ══════════════════════════════════════════
+
+    async function checkStatus() {
+      try {
+        const res  = await fetch(`${API}/api/status`);
+        const data = await res.json();
+        setStatus(true, `Serveur en ligne — ${data.calculs} calcul(s)`);
+        loadHistory();
+      } catch(e) {
+        setStatus(false, 'Serveur hors ligne — mode local activé');
+      }
+    }
+
+    // ══════════════════════════════════════════
+    //   DÉMARRAGE
+    // ══════════════════════════════════════════
+
+    updateDisplay();
+    checkStatus();
+    setInterval(checkStatus, 15000);
+
+  </script>
+</body>
+</html>
